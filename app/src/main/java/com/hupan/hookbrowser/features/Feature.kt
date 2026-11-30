@@ -39,6 +39,7 @@ internal object Features {
         ErrorPageFeature,
         HostAdSwitchFeature,
         DownloadFeature,
+        ExternalDownloaderFeature,
         HomeQuickLinkRowsFeature,
         HomeBounceFeature,
         UaFeature,

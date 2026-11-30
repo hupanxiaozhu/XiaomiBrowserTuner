@@ -20,10 +20,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.hupan.hookbrowser.Config
+import com.hupan.hookbrowser.features.UaBuilder
 import com.hupan.hookbrowser.ui.Detail
 import com.hupan.hookbrowser.ui.DsSpace
 import com.hupan.hookbrowser.ui.EntryDivider
 import com.hupan.hookbrowser.ui.EntryGroup
+import com.hupan.hookbrowser.ui.EXTERNAL_DOWNLOADER_OPTIONS
 import com.hupan.hookbrowser.ui.FEATURE_SECTIONS
 import com.hupan.hookbrowser.ui.MASTER_DETAIL
 import com.hupan.hookbrowser.ui.OptionItem
@@ -50,6 +52,7 @@ internal fun FeaturesPage(
     onPickString: (String, String) -> Unit,
     onShowDetail: (String, String, Detail) -> Unit,
     onShowOption: (String, List<OptionItem>, String, (String) -> Unit) -> Unit,
+    onEditText: (String, String, String, (String) -> Unit) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
@@ -61,9 +64,14 @@ internal fun FeaturesPage(
         (values[Config.UI_SEARCH_ENGINE] ?: Config.defaultOf(Config.UI_SEARCH_ENGINE))
     val quickLinkRowsOn = masterOn &&
         (values[Config.UI_QUICKLINK_ROWS] ?: Config.defaultOf(Config.UI_QUICKLINK_ROWS))
+    val extDlOn = masterOn &&
+        (values[Config.UI_DOWNLOAD_EXT] ?: Config.defaultOf(Config.UI_DOWNLOAD_EXT))
 
     fun labelOf(options: List<OptionItem>, key: String, fallback: String): String =
         options.firstOrNull { it.key == key }?.label ?: fallback
+
+    /** 下拉行右侧只放得下一行短文本，长 UA 截断显示（完整内容在输入浮层里） */
+    fun shorten(text: String): String = if (text.length <= 28) text else text.take(28) + "…"
 
     Scaffold(
         topBar = {
@@ -106,6 +114,7 @@ internal fun FeaturesPage(
                     // 圆角处会连成一片，看起来像两条内容挤在同一张卡里（1.15.2 修）。
                     val grouped = toggle.key == Config.UA_PATCH ||
                         toggle.key == Config.UI_QUICKLINK_ROWS ||
+                        toggle.key == Config.UI_DOWNLOAD_EXT ||
                         toggle.key == Config.UI_SEARCH_ENGINE
 
                     val card: @Composable () -> Unit = {
@@ -127,6 +136,23 @@ internal fun FeaturesPage(
                             card()
                             EntryDivider()
                             when (toggle.key) {
+                                Config.UI_DOWNLOAD_EXT -> {
+                                    val current = strings[Config.EXT_DL_TARGET] ?: ""
+                                    OptionRow(
+                                        title = "下载器",
+                                        value = labelOf(EXTERNAL_DOWNLOADER_OPTIONS, current, current),
+                                        enabled = extDlOn,
+                                        flat = true,
+                                        onClick = {
+                                            onShowOption(
+                                                "外部下载器",
+                                                EXTERNAL_DOWNLOADER_OPTIONS,
+                                                current,
+                                            ) { key -> onPickString(Config.EXT_DL_TARGET, key) }
+                                        },
+                                    )
+                                }
+
                                 Config.UA_PATCH -> {
                                     val current = strings[Config.UA_MODE] ?: ""
                                     OptionRow(
@@ -140,6 +166,26 @@ internal fun FeaturesPage(
                                             }
                                         },
                                     )
+                                    // 2.3.1：选了「自定义」才多出这一行，没选就不占位置
+                                    if (current == UaBuilder.MODE_CUSTOM) {
+                                        EntryDivider()
+                                        val saved = strings[Config.UA_CUSTOM].orEmpty()
+                                        OptionRow(
+                                            title = "自定义 UA",
+                                            value = if (saved.isBlank()) "点击输入" else shorten(saved),
+                                            enabled = uaOn,
+                                            flat = true,
+                                            onClick = {
+                                                onEditText(
+                                                    "自定义 UA",
+                                                    saved,
+                                                    "Mozilla/5.0 (Linux; Android 14; Pixel 8) " +
+                                                        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+                                                        "Chrome/135.0.0.0 Mobile Safari/537.36",
+                                                ) { value -> onPickString(Config.UA_CUSTOM, value) }
+                                            },
+                                        )
+                                    }
                                 }
 
                                 Config.UI_QUICKLINK_ROWS -> {

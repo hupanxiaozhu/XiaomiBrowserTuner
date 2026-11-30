@@ -24,6 +24,7 @@ package com.hupan.hookbrowser.ui
 import android.content.Context
 
 import com.hupan.hookbrowser.Config
+import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
 import com.hupan.hookbrowser.features.SearchEngines
 import com.hupan.hookbrowser.features.UaBuilder
@@ -194,16 +195,44 @@ internal val FUNCTION_TOGGLES = listOf(
         ),
     ),
     Toggle(
+        key = Config.UI_DOWNLOAD_EXT,
+        title = "外部下载器",
+        summary = "点下载时把任务交给 ADM / 1DM",
+        default = Config.defaultOf(Config.UI_DOWNLOAD_EXT),
+        detail = Detail(
+            purpose = "下载弹窗里点「下载」之后，把这条任务交给第三方下载管理器（ADM / 1DM），" +
+                "宿主自己不再下载 —— 进度、完成通知、断点续传都在第三方 App 里。",
+            target = "com.android.browser.DownloadHandler#requestDownloadNoStream —— 普通文件下载的" +
+                "唯一入队出口（4 个 onDownloadStart 重载最后都汇到这里，方法体里才组 " +
+                "DownloadManager\$Request、再调迅雷引擎或系统下载器）。形参表由宿主的 " +
+                "MethodParameters 标注给出：第 14 个是 url、第 10 个是 fileName、" +
+                "第 7 个是 mimetype、第 1 个是 activity。",
+            effect = "命中时发一条 ADM / 1DM 的 Intent 并阻断宿主入队；弹窗、文件信息、改名、" +
+                "选目录这些宿主 UI 全部照旧，只是最后不落进浏览器自己的下载。",
+            caveat = "① 要先把 ADM 或 1DM 装上，没装 / 被系统拦会自动回落到宿主下载，不会把下载弄丢；" +
+                "② 需要登录态的直链（靠浏览器 Cookie 才有权限）会被第三方下载器拒绝 —— " +
+                "它拿不到浏览器的登录态；" +
+                "③ m3u8 / 流媒体仍走宿主自己的迅雷引擎，APK 走应用市场那条独立链路，两者都不受本开关影响；" +
+                "④ 转交之后浏览器下载列表里不会出现这条记录，进度请到第三方 App 里看。",
+        ),
+    ),
+    Toggle(
         key = Config.UA_PATCH,
         title = "User-Agent 伪装",
         summary = "抹掉 UA 里的小米浏览器标识",
         default = Config.defaultOf(Config.UA_PATCH),
         detail = Detail(
             purpose = "抹掉 User-Agent 里的小米浏览器标识，降低被站点降级或拦在外面的概率。",
-            target = "...util.WebViewSettingConfig#{getDefaultUserAgent, " +
-                "getUserAgentStringWithoutSwan, getMiuiBrowserUseragentSuffix}",
-            effect = "UA 由下一条「UA 伪装模式」决定：Chrome 移动版（真机信息）/ 多 App 伪装 / 桌面版。",
-            caveat = "「多 App 伪装」会把自己说成微信、QQ 等内置浏览器，个别站点可能给出不同页面。",
+            target = "...util.WebViewSettingConfig#{getUserAgentString, getCustomUserAgent, " +
+                "getDefaultUserAgent, getUserAgentStringWithoutSwan, " +
+                "getMiuiBrowserUseragentSuffix, getMiuiBrowserUserAgentSuffix}",
+            effect = "UA 由下一条「UA 伪装模式」决定：Chrome 移动版（真机信息）/ 多 App 伪装 / " +
+                "桌面版，或者自己输入一整串（2.3.1）。",
+            caveat = "2.3.1 补挂了 getUserAgentString 与 getCustomUserAgent —— 前者才是给 WebView 用的" +
+                "主出口，之前只挂 getDefaultUserAgent 会「有的请求换了、有的没换」。" +
+                "改完 UA 要重开页面才彻底生效（WebView 创建时取一次 UA）；" +
+                "自定义串留空 = 自动退回 Chrome 移动版，不会把空 UA 递给站点。" +
+                "「多 App 伪装」会把自己说成微信、QQ 等内置浏览器，个别站点可能给出不同页面。",
         ),
     ),
     Toggle(
@@ -324,6 +353,7 @@ internal val AD_TOGGLES = FUNCTION_TOGGLES.filter {
 internal val UI_TOGGLES = FUNCTION_TOGGLES.filter {
     it.key in setOf(
         Config.UI_DOWNLOAD,
+        Config.UI_DOWNLOAD_EXT,
         Config.UI_QUICKLINK_ROWS,
         Config.UI_HOME_BOUNCE,
         Config.UA_PATCH,
@@ -367,6 +397,7 @@ internal val UA_OPTIONS = listOf(
     OptionItem(UaBuilder.MODE_CHROME, "Chrome 移动版（真机信息）"),
     OptionItem(UaBuilder.MODE_MULTI, "多 App 伪装（搜索/微信）"),
     OptionItem(UaBuilder.MODE_DESKTOP, "桌面版 Chrome"),
+    OptionItem(UaBuilder.MODE_CUSTOM, "自定义（自己输入）"),
 )
 
 /** 搜索引擎的可选项（key 与 [SearchEngines] 的常量一致） */
@@ -388,6 +419,14 @@ internal val QUICKLINK_ROWS_OPTIONS = listOf(
     OptionItem(QuickLinkRows.ROWS_4, "最多 4 行"),
     OptionItem(QuickLinkRows.ROWS_5, "最多 5 行"),
     OptionItem(QuickLinkRows.ROWS_10, "最多 10 行"),
+)
+
+/** 外部下载器目标（2.3.0）。key 取 download/ExternalDownloaders 的 TARGET_* 常量。
+ *  <p>显式组件名，不依赖包可见性（queries），所以模块 manifest 不用为此加声明。 */
+internal val EXTERNAL_DOWNLOADER_OPTIONS = listOf(
+    OptionItem(ExternalDownloaders.TARGET_ADM, "ADM（Advanced Download Manager）"),
+    OptionItem(ExternalDownloaders.TARGET_1DM, "1DM（原 IDM）"),
+    OptionItem(ExternalDownloaders.TARGET_CHOOSER, "每次让我选（系统选择器）"),
 )
 
 /**
@@ -432,6 +471,24 @@ private const val LEGACY_API = "de.robv.android" + ".xposed"
 private const val LEGACY_HELPERS = "Xposed" + "Helpers"
 
 internal val CHANGELOGS = listOf(
+    Changelog(
+        version = "2.3.1",
+        tag = "当前",
+        items = listOf(
+            "UA 伪装支持「自定义」：自己输入一整串 UA，留空自动退回 Chrome 移动版",
+            "修 UA 只换一半：补挂 getUserAgentString 与 getCustomUserAgent（前者才是 WebView 的主出口）",
+            "改完 UA 要重开页面才彻底生效",
+        ),
+    ),
+    Changelog(
+        version = "2.3.0",
+        tag = "测试版",
+        items = listOf(
+            "新增「外部下载器」（默认关）：点下载时把任务交给 ADM / 1DM，宿主自己不再下载",
+            "测试版只接管普通文件下载；APK 与 m3u8 流媒体仍走宿主原链路",
+            "没装下载器或启动失败时自动回落到宿主下载，不会把下载弄丢",
+        ),
+    ),
     Changelog(
         version = "2.2.1",
         tag = "当前",

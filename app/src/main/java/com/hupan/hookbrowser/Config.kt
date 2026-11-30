@@ -1,6 +1,7 @@
 package com.hupan.hookbrowser
 
 import android.content.SharedPreferences
+import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.ConcurrentHashMap
@@ -51,6 +52,9 @@ internal object Config {
     const val UI_DOWNLOAD = "ui_download"
     const val UA_PATCH = "ua_patch"
     const val UA_MODE = "ua_mode"
+
+    /** 2.3.1：自定义 UA 模式下用户输入的那一整串（空 = 自动按 Chrome 移动版走） */
+    const val UA_CUSTOM = "ua_custom"
     const val MISC_UNLOCK_PREF = "misc_unlock_pref"
     const val MISC_DEBUG = "misc_debug"
     const val MISC_SECURITY = "misc_security"
@@ -66,6 +70,17 @@ internal object Config {
 
     /** 1.15.7：简洁版主页滚到边界时的回弹，以及由回弹带出来的「强制显示搜索栏」 */
     const val UI_HOME_BOUNCE = "ui_home_bounce"
+
+    /**
+     * 2.3.0：把下载交给第三方下载器（ADM / 1DM）。
+     *
+     * 打开后，下载弹窗里点「下载」不再由宿主入队，而是发一条 Intent 交给外部下载器。
+     * **默认关**：下载会离开宿主（浏览器下载列表里没有这条记录），属于明显改变行为的接管。
+     */
+    const val UI_DOWNLOAD_EXT = "ui_download_ext"
+
+    /** 2.3.0：上面那个开关的目标下载器（取值见 [ExternalDownloaders] 的 TARGET_* 常量） */
+    const val EXT_DL_TARGET = "ext_dl_target"
 
     /** 默认值表：与 ui/FeatureCatalog.kt 的 `Toggle.default` 同源（界面读 [defaultOf]） */
     private val DEFAULTS = linkedMapOf(
@@ -94,6 +109,9 @@ internal object Config {
         // 1.15.7：主页滚动回弹。**默认 false**：关回弹等于拿掉宿主的边界手感反馈，
         // 保守起步 —— 用户明确不想要这个动效时才开。
         UI_HOME_BOUNCE to false,
+        // 2.3.0：外部下载器。默认关 —— 打开后下载会离开宿主（浏览器下载列表里没有这条记录），
+        // 属于明显改变行为的接管，只能由用户主动开。
+        UI_DOWNLOAD_EXT to false,
         MISC_UNLOCK_PREF to false,
         MISC_DEBUG to false,
         MISC_SECURITY to false
@@ -324,9 +342,23 @@ internal object Config {
     fun uaMode(): String =
         (raw(UA_MODE) as? String)?.takeIf { it.isNotBlank() } ?: UA_MODE_DEFAULT
 
+    /** 自定义 UA 串（2.3.1）；没写过就是空串，[com.hupan.hookbrowser.features.UaBuilder] 会退回 Chrome 移动版 */
+    fun uaCustom(): String = (raw(UA_CUSTOM) as? String).orEmpty()
+
     /** 目标搜索引擎 key（bing/google/yandex/baidu）；没写入或值非法时回退默认 */
     fun searchEngineTarget(): String =
         (raw(SEARCH_ENGINE_TARGET) as? String)?.takeIf { it.isNotBlank() } ?: SEARCH_ENGINE_DEFAULT
+
+    /**
+     * 目标外部下载器 key（2.3.0）。
+     *
+     * 值非法 / 没写入时回退 [ExternalDownloaders.DEFAULT_TARGET] —— 配置被改坏时回落到
+     * 自己认识的那个，而不是猜一个：猜错等于把下载悄悄吞掉。
+     */
+    fun externalDownloader(): String {
+        val v = raw(EXT_DL_TARGET) as? String
+        return if (v != null && ExternalDownloaders.isKnown(v)) v else ExternalDownloaders.DEFAULT_TARGET
+    }
 
     /**
      * 主页快捷方式的行数上限（1.15.0）。

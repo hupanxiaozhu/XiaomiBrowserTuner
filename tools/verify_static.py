@@ -103,7 +103,8 @@ cfg_map = dict(re.findall(r'const val (\w+) = "([^"]+)"', cfg))
 #   由 ui/FeatureCatalog.kt 的选项表驱动（母开关进布尔目录，值本身不进）；
 #   MASTER —— 总闸，界面上是 hero 卡（详情为 MASTER_DETAIL），不进 FUNCTION_TOGGLES。
 NON_SWITCH = ('MODULE_PKG', 'PREFS_NAME')
-EXTRA_KEYS = ('UA_MODE', 'SEARCH_ENGINE_TARGET', 'UI_QUICKLINK_ROWS_VALUE', 'MASTER')
+EXTRA_KEYS = ('UA_MODE', 'UA_CUSTOM', 'SEARCH_ENGINE_TARGET', 'UI_QUICKLINK_ROWS_VALUE',
+              'EXT_DL_TARGET', 'MASTER')
 switch_keys = {v for k, v in cfg_map.items()
                if k.isupper() and k not in NON_SWITCH
                and k not in EXTRA_KEYS and not k.endswith('_DEFAULT')}

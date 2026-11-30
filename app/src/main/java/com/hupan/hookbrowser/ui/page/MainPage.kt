@@ -44,6 +44,7 @@ import com.hupan.hookbrowser.ui.component.DetailDialog
 import com.hupan.hookbrowser.ui.component.FirstRunNotice
 import com.hupan.hookbrowser.ui.component.FirstRunNoticeDialog
 import com.hupan.hookbrowser.ui.component.OptionDialog
+import com.hupan.hookbrowser.ui.component.TextInputDialog
 import com.hupan.hookbrowser.ui.component.UpdateDialog
 import com.hupan.hookbrowser.ui.navigation.LocalNavigator
 import com.hupan.hookbrowser.ui.navigation.Route
@@ -53,6 +54,14 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
+
+/** 文本输入浮层当前要编辑的那一项（2.3.1：自定义 UA 用） */
+private class TextInputTarget(
+    val title: String,
+    val initial: String,
+    val hint: String,
+    val onDone: (String) -> Unit,
+)
 
 /** 单选浮层当前要展示的那一组（三个下拉共用一份状态） */
 private class OptionTarget(
@@ -117,6 +126,14 @@ internal fun MainPage() {
         }
     }
 
+    // --- 文本输入浮层（2.3.1：自定义 UA）---
+    var inputTarget by remember { mutableStateOf<TextInputTarget?>(null) }
+    val showInput: (String, String, String, (String) -> Unit) -> Unit = remember {
+        { title, initial, hint, onDone ->
+            inputTarget = TextInputTarget(title, initial, hint, onDone)
+        }
+    }
+
     // --- 分页 ---
     val tabs = MainTab.entries
     val pagerState = rememberPagerState(pageCount = { tabs.size })
@@ -169,6 +186,7 @@ internal fun MainPage() {
                         onPickString = updateString,
                         onShowDetail = showDetail,
                         onShowOption = showOption,
+                        onEditText = showInput,
                     )
 
                     MainTab.About -> AboutPage(
@@ -208,6 +226,20 @@ internal fun MainPage() {
                     optionTarget = null
                 },
                 onDismiss = { optionTarget = null },
+                bottomInset = dialogBottomInset,
+            )
+
+            val input = inputTarget
+            TextInputDialog(
+                shown = input != null,
+                title = input?.title.orEmpty(),
+                initial = input?.initial.orEmpty(),
+                hint = input?.hint.orEmpty(),
+                onConfirm = { value ->
+                    input?.onDone?.invoke(value)
+                    inputTarget = null
+                },
+                onDismiss = { inputTarget = null },
                 bottomInset = dialogBottomInset,
             )
 

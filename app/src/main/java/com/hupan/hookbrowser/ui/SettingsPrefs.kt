@@ -61,6 +61,7 @@ internal class SettingsPrefs(context: Context) {
         prefs.edit().apply {
             Config.defaultEntries().forEach { (key, value) -> putBoolean(key, value) }
             putString(Config.UA_MODE, UaBuilder.MODE_CHROME)
+            putString(Config.UA_CUSTOM, "")
             putString(Config.SEARCH_ENGINE_TARGET, SearchEngines.DEFAULT)
             putString(Config.UI_QUICKLINK_ROWS_VALUE, QuickLinkRows.DEFAULT)
         }.apply()

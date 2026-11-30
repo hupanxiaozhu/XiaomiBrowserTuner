@@ -41,8 +41,10 @@ android {
         // 可见性声明（targetSdk 34 受 Android 11+ 包可见性过滤），补上并让文案区分「查不到」。
         // 2.2.1（59）：平板补原生建议广告过滤 —— 20.6 的搜索下拉还有一套原生实现
         // （NativeSugManager + NativeSugItem.type=AD），H5 注入打不到
-        versionCode = 59
-        versionName = "2.2.1"
+        // 2.3.0（60）：新增「外部下载器」测试版 —— 普通文件下载可交给 ADM / 1DM
+        // 2.3.1（61）：UA 伪装补挂 getUserAgentString / getCustomUserAgent + 支持自定义 UA
+        versionCode = 61
+        versionName = "2.3.1"
     }
 
     buildTypes {

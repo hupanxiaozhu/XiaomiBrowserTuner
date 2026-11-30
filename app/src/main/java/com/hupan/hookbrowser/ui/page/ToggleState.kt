@@ -16,6 +16,7 @@ package com.hupan.hookbrowser.ui.page
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import com.hupan.hookbrowser.Config
+import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
 import com.hupan.hookbrowser.features.SearchEngines
 import com.hupan.hookbrowser.features.UaBuilder
@@ -84,9 +85,12 @@ internal object ToggleState {
         FUNCTION_TOGGLES.forEach { values[it.key] = store.getBoolean(it.key, it.default) }
         values[Config.MASTER] = store.getBoolean(Config.MASTER, Config.defaultOf(Config.MASTER))
         strings[Config.UA_MODE] = store.getString(Config.UA_MODE, UaBuilder.MODE_CHROME)
+        strings[Config.UA_CUSTOM] = store.getString(Config.UA_CUSTOM, "")
         strings[Config.SEARCH_ENGINE_TARGET] =
             store.getString(Config.SEARCH_ENGINE_TARGET, SearchEngines.DEFAULT)
         strings[Config.UI_QUICKLINK_ROWS_VALUE] =
             store.getString(Config.UI_QUICKLINK_ROWS_VALUE, QuickLinkRows.DEFAULT)
+        strings[Config.EXT_DL_TARGET] =
+            store.getString(Config.EXT_DL_TARGET, ExternalDownloaders.DEFAULT_TARGET)
     }
 }
