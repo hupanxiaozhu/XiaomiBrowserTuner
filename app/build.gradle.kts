@@ -43,8 +43,9 @@ android {
         // （NativeSugManager + NativeSugItem.type=AD），H5 注入打不到
         // 2.3.0（60）：新增「外部下载器」测试版 —— 普通文件下载可交给 ADM / 1DM
         // 2.3.1（61）：UA 伪装补挂 getUserAgentString / getCustomUserAgent + 支持自定义 UA
-        versionCode = 61
-        versionName = "2.3.1"
+        // 2.3.2（62）：必应换 www.bing.com；「接管默认搜索引擎」拆成独立开关
+        versionCode = 62
+        versionName = "2.3.2"
     }
 
     buildTypes {

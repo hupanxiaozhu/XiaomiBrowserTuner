@@ -190,8 +190,12 @@ internal object SearchEngineFeature : Feature(Config.UI_SEARCH_ENGINE) {
             XLog.i("注入搜索引擎 ${def.key}（${def.label}）")
         }
         ensureOrder(set)
-        setSceneDefault(set, provider)
-        seedCurrentEngine(provider)
+        // 2.3.2：接管默认引擎是独立开关 —— 关掉时只注入（栏里看得到、点得动），
+        // 但一个字节都不写宿主的当前引擎与切换栏高亮，选择权完全留给用户。
+        if (Config.on(Config.UI_SEARCH_ENGINE_TAKEOVER)) {
+            setSceneDefault(set, provider)
+            seedCurrentEngine(provider)
+        }
     }
 
     /** `getSearchEngines()` 是 searchBoxOrder 驱动 + searchBox 校验，两个都要有 */
@@ -356,12 +360,15 @@ internal object SearchEngines {
     /**
      * bing 模板取自宿主自带的 `searchEngineDefines`（`res/raw/local_search_engine.json`），
      * 只去掉了里面写死的会话号 `cvid`。baidu 保留宿主原生渠道号 `from=1012852q`。
+     *
+     * 2.3.2：域名从 `cn.bing.com` 换成 `www.bing.com`。无代理时 bing 自己会 302 回 cn 站，
+     * 行为与以前完全一致；有代理时就能停在完整版（Copilot / 国际结果），不用再去改地区设置。
      */
     private val ALL: Map<String, Def> = linkedMapOf(
         BING to Def(
             BING,
             "必应",
-            "https://cn.bing.com/search?q={searchTerms}&pq={searchTerms}&qs=n&sc=5-4&sp=-1&form=QBLH",
+            "https://www.bing.com/search?q={searchTerms}&pq={searchTerms}&qs=n&sc=5-4&sp=-1&form=QBLH",
             "0"
         ),
         GOOGLE to Def(GOOGLE, "Google", "https://www.google.com/search?q={searchTerms}", "0"),

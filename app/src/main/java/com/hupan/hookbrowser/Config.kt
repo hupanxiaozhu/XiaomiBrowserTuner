@@ -62,6 +62,14 @@ internal object Config {
     const val UI_SEARCH_ENGINE = "ui_search_engine"
     const val SEARCH_ENGINE_TARGET = "ui_search_engine_target"
 
+    /**
+     * 2.3.2：是否由模块接管宿主的「当前默认引擎」与切换栏高亮。
+     *
+     * 关掉只影响两处写入：SearchModuleSettings#setSearchEngineName 与 mEngineSet.defaultSearchEngine；
+     * 引擎注入、顺序、标题、全屏搜索兜底照常 —— 也就是「只往栏里加引擎，不替你选」。
+     */
+    const val UI_SEARCH_ENGINE_TAKEOVER = "ui_search_engine_takeover"
+
     /** 1.15.0：简洁版主页「快捷方式」最多几行（主开关，默认关 = 完全不干预宿主的排布） */
     const val UI_QUICKLINK_ROWS = "ui_quicklink_rows"
 
@@ -103,6 +111,9 @@ internal object Config {
         MISC_HOST_AD to true,
         // 1.7.0：用户明确要求「常用引擎内置、无需在模块里手动开」→ 装上即生效（默认引擎 bing）
         UI_SEARCH_ENGINE to true,
+        // 2.3.2：接管默认引擎。默认开 = 沿用 1.7.0 以来的行为（装上即把当前引擎设成模块默认引擎）；
+        // 只想要「往切换栏多加几个引擎」的用户自己关掉即可。
+        UI_SEARCH_ENGINE_TAKEOVER to true,
         // 1.15.0：主页快捷方式行数。默认关 —— 关着时一个 hook 都不生效，宿主怎么排就怎么排，
         // 只有用户主动开（并选了行数）才接管。
         UI_QUICKLINK_ROWS to false,

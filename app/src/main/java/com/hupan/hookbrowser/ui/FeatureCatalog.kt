@@ -252,6 +252,23 @@ internal val FUNCTION_TOGGLES = listOf(
         ),
     ),
     Toggle(
+        key = Config.UI_SEARCH_ENGINE_TAKEOVER,
+        title = "接管默认搜索引擎",
+        summary = "由模块把当前默认引擎设成它，并让切换栏高亮它",
+        default = Config.defaultOf(Config.UI_SEARCH_ENGINE_TAKEOVER),
+        detail = Detail(
+            purpose = "决定模块只是「往搜索框下面的切换栏里多放几个引擎」，还是连「当前默认引擎」一起接管。",
+            target = "com.android.browser.search.interaction.settings.SearchModuleSettings#setSearchEngineName" +
+                "（真正的当前引擎，决定新标签页搜索走谁）+ " +
+                "SearchEngineDataProvider#mEngineSet.defaultSearchEngine[browserSearchBox]" +
+                "（切换栏高亮的那一项）。两者都在注入流程末尾写，与本开关一一对应。",
+            effect = "开：装上即把「默认搜索引擎」里选的那一项写成宿主的当前引擎，切换栏也高亮它。" +
+                "关：只注入引擎 —— 栏里有必应 / Google / Yandex，但当前引擎与高亮完全交给你自己，模块不写。",
+            caveat = "⚠ 关掉只是「以后不再写」，上次写进宿主的值不会自动还原（每个进程只写一次），" +
+                "需要你自己在切换栏点一下别的引擎。想让模块重新接管，打开本开关并强制停止浏览器一次。",
+        ),
+    ),
+    Toggle(
         key = Config.UI_QUICKLINK_ROWS,
         title = "主页快捷方式行数",
         summary = "给简洁版主页的快捷方式设行数上限",
@@ -358,6 +375,7 @@ internal val UI_TOGGLES = FUNCTION_TOGGLES.filter {
         Config.UI_HOME_BOUNCE,
         Config.UA_PATCH,
         Config.UI_SEARCH_ENGINE,
+        Config.UI_SEARCH_ENGINE_TAKEOVER,
     )
 }
 
@@ -471,6 +489,14 @@ private const val LEGACY_API = "de.robv.android" + ".xposed"
 private const val LEGACY_HELPERS = "Xposed" + "Helpers"
 
 internal val CHANGELOGS = listOf(
+    Changelog(
+        version = "2.3.2",
+        tag = "当前",
+        items = listOf(
+            "必应改用 www.bing.com：无代理自动落回 cn.bing，有代理时用完整版，不用再改地区设置",
+            "新增「接管默认搜索引擎」开关：关掉后只往切换栏注入引擎，不改你的当前引擎与高亮",
+        ),
+    ),
     Changelog(
         version = "2.3.1",
         tag = "当前",
