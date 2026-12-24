@@ -3,6 +3,7 @@ package com.hupan.hookbrowser
 import android.content.SharedPreferences
 import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
+import com.hupan.hookbrowser.sync.SyncContract
 import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.ConcurrentHashMap
 
@@ -90,6 +91,28 @@ internal object Config {
     /** 2.3.0：上面那个开关的目标下载器（取值见 [ExternalDownloaders] 的 TARGET_* 常量） */
     const val EXT_DL_TARGET = "ext_dl_target"
 
+    /**
+     * 2.4.0 / 2.7.0：同步桥接（默认关）。
+     *
+     * `SYNC_EDGE_BOOKMARKS`：打开 Edge 后把它的 Bookmarks 快照交给模块，
+     * 小米浏览器启动时镜像到「Edge 书签」文件夹。
+     * `SYNC_EDGE_PASSWORDS`：打开 Edge 后导出已保存密码，小米浏览器启动时写进自带密码管理。
+     * `SYNC_CHROME_BOOKMARKS` / `SYNC_CHROME_PASSWORDS`：Chrome 159 的同款导出
+     * （书签取 `Bookmarks` / `AccountBookmarks`；密码走 GMS 密码库桥接回调），
+     * 小米浏览器端分别镜像到「Chrome 书签」/ 合并进同一条原生迁移通道。
+     * 四项都只在模块作用域包含对应来源包（`com.microsoft.emmx` / `com.android.chrome`）时才可能生效。
+     */
+    const val SYNC_EDGE_BOOKMARKS = "sync_edge_bookmarks"
+    const val SYNC_EDGE_PASSWORDS = "sync_edge_passwords"
+    const val SYNC_CHROME_BOOKMARKS = "sync_chrome_bookmarks"
+    const val SYNC_CHROME_PASSWORDS = "sync_chrome_passwords"
+
+    /** 2.7.1：书签导入方式（覆盖 / 合并，见 [SyncContract.BOOKMARK_MODE_*]）。 */
+    const val SYNC_BOOKMARK_MODE = "sync_bookmark_mode"
+
+    /** 2.7.1：书签栏位置（子文件夹 / 主文件夹，见 [SyncContract.BOOKMARK_BAR_*]）。 */
+    const val SYNC_BOOKMARK_BAR_MODE = "sync_bookmark_bar_mode"
+
     /** 默认值表：与 ui/FeatureCatalog.kt 的 `Toggle.default` 同源（界面读 [defaultOf]） */
     private val DEFAULTS = linkedMapOf(
         MASTER to true,
@@ -123,6 +146,12 @@ internal object Config {
         // 2.3.0：外部下载器。默认关 —— 打开后下载会离开宿主（浏览器下载列表里没有这条记录），
         // 属于明显改变行为的接管，只能由用户主动开。
         UI_DOWNLOAD_EXT to false,
+        // 2.4.0：同步桥接。默认关 —— 要用户明确打开才从 Edge 搬书签 / 密码。
+        SYNC_EDGE_BOOKMARKS to false,
+        SYNC_EDGE_PASSWORDS to false,
+        // 2.7.0：Chrome 来源，同样默认关。
+        SYNC_CHROME_BOOKMARKS to false,
+        SYNC_CHROME_PASSWORDS to false,
         MISC_UNLOCK_PREF to false,
         MISC_DEBUG to false,
         MISC_SECURITY to false
@@ -369,6 +398,24 @@ internal object Config {
     fun externalDownloader(): String {
         val v = raw(EXT_DL_TARGET) as? String
         return if (v != null && ExternalDownloaders.isKnown(v)) v else ExternalDownloaders.DEFAULT_TARGET
+    }
+
+    /**
+     * 书签导入方式（2.7.1）：[SyncContract.BOOKMARK_MODE_MERGE] 合并；其余一律回退
+     * [SyncContract.BOOKMARK_MODE_OVERWRITE]（旧行为）。
+     */
+    fun syncBookmarkMode(): String {
+        val v = raw(SYNC_BOOKMARK_MODE) as? String
+        return if (v == SyncContract.BOOKMARK_MODE_MERGE) v else SyncContract.BOOKMARK_MODE_OVERWRITE
+    }
+
+    /**
+     * 书签栏位置（2.7.1）：[SyncContract.BOOKMARK_BAR_MAIN] 来源文件夹本身作为书签栏；
+     * 其余一律回退 [SyncContract.BOOKMARK_BAR_SUB]（旧行为，来源文件夹下再建「收藏夹栏」）。
+     */
+    fun syncBookmarkBarMode(): String {
+        val v = raw(SYNC_BOOKMARK_BAR_MODE) as? String
+        return if (v == SyncContract.BOOKMARK_BAR_MAIN) v else SyncContract.BOOKMARK_BAR_SUB
     }
 
     /**

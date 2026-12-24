@@ -8,17 +8,16 @@
  */
 package com.hupan.hookbrowser.ui.page
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.hupan.hookbrowser.ui.DsRadius
+import androidx.compose.ui.unit.sp
+import com.hupan.hookbrowser.ui.ContentCard
 import com.hupan.hookbrowser.ui.DsSpace
-import com.hupan.hookbrowser.ui.DsType
 import com.hupan.hookbrowser.ui.moduleVersion
 import com.hupan.hookbrowser.ui.navigation.LocalNavigator
 import com.hupan.hookbrowser.ui.utils.pageContentPadding
@@ -92,14 +91,14 @@ internal fun SettingsPage() {
                             text = "把全部开关（含 UA 模式与默认搜索引擎）写回模块默认值。" +
                                 "默认值偏保守：去广告类默认开启，接管宿主引擎、解锁隐藏项、" +
                                 "调试模式、安全检测默认关闭。",
-                            fontSize = DsType.body,
-                            lineHeight = DsType.lineBody,
+                            fontSize = MiuixTheme.textStyles.body2.fontSize,
+                            lineHeight = 20.sp,
                             color = MiuixTheme.colorScheme.onBackgroundVariant,
                         )
                         lastResetHint?.let { hint ->
                             Text(
                                 text = hint,
-                                fontSize = DsType.body,
+                                fontSize = MiuixTheme.textStyles.body2.fontSize,
                                 color = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = DsSpace.sm),
                             )
@@ -140,14 +139,14 @@ internal fun SettingsPage() {
                     SettingCard(title = "当前版本") {
                         Text(
                             text = version,
-                            fontSize = DsType.value,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = MiuixTheme.textStyles.body1.fontSize,
+                            fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(top = DsSpace.sm),
                         )
                         Text(
                             text = "深浅色与主题跟随系统，模块不自带主题切换 —— 与多看、番茄两边一致。",
-                            fontSize = DsType.body,
-                            lineHeight = DsType.lineBody,
+                            fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                            lineHeight = 19.sp,
                             color = MiuixTheme.colorScheme.onBackgroundVariant,
                             modifier = Modifier.padding(top = DsSpace.xs),
                         )
@@ -162,21 +161,13 @@ internal fun SettingsPage() {
 @Composable
 private fun SettingCard(
     title: String,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                MiuixTheme.colorScheme.surfaceContainer,
-                RoundedCornerShape(DsRadius.card),
-            )
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
+    ContentCard {
         Text(
             text = title,
-            fontSize = DsType.title,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = MiuixTheme.textStyles.headline1.fontSize,
+            fontWeight = FontWeight.Medium,
         )
         content()
     }

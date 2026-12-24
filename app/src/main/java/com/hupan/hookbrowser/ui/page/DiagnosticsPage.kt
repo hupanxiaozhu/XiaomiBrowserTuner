@@ -16,7 +16,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,10 +36,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hupan.hookbrowser.ModuleService
-import com.hupan.hookbrowser.ui.DsRadius
+import com.hupan.hookbrowser.ui.ContentCard
 import com.hupan.hookbrowser.ui.DsSpace
-import com.hupan.hookbrowser.ui.DsType
 import com.hupan.hookbrowser.ui.HOST_VERSION_NAME
 import com.hupan.hookbrowser.ui.HOST_VERSION_RANGE
 import com.hupan.hookbrowser.ui.StatusPill
@@ -147,37 +145,33 @@ internal fun DiagnosticsPage() {
 @Composable
 private fun ServiceCard(bound: Boolean, framework: String?) {
     val scheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (bound) {
-                    "框架服务已连接（${framework ?: "未知框架"}）"
-                } else {
-                    "框架服务未连接"
-                },
-                fontSize = DsType.title,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-            )
-            Text(
-                text = if (bound) {
-                    "开关改动会即时同步到浏览器"
-                } else {
-                    "开关改动不会同步到宿主 —— 确认 LSPosed 已启用本模块并勾选作用域"
-                },
-                fontSize = DsType.body,
-                lineHeight = DsType.lineBody,
-                color = scheme.onBackgroundVariant,
-                modifier = Modifier.padding(top = DsSpace.xs),
-            )
+    ContentCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (bound) {
+                        "框架服务已连接（${framework ?: "未知框架"}）"
+                    } else {
+                        "框架服务未连接"
+                    },
+                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = if (bound) {
+                        "开关改动会即时同步到浏览器"
+                    } else {
+                        "开关改动不会同步到宿主 —— 确认 LSPosed 已启用本模块并勾选作用域"
+                    },
+                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                    lineHeight = 19.sp,
+                    color = scheme.onBackgroundVariant,
+                    modifier = Modifier.padding(top = DsSpace.xs),
+                )
+            }
+            StatusPill(on = bound, onText = "已连接", offText = "未连接")
         }
-        StatusPill(on = bound, onText = "已连接", offText = "未连接")
     }
 }
 
@@ -185,22 +179,17 @@ private fun ServiceCard(bound: Boolean, framework: String?) {
 @Composable
 private fun NoteCard(title: String, body: String) {
     val scheme = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
+    ContentCard {
         Text(
             text = title,
-            fontSize = DsType.title,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = MiuixTheme.textStyles.headline1.fontSize,
+            fontWeight = FontWeight.Medium,
             color = scheme.onSurface,
         )
         Text(
             text = body,
-            fontSize = DsType.body,
-            lineHeight = DsType.lineBody,
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+            lineHeight = 20.sp,
             color = scheme.onBackgroundVariant,
             modifier = Modifier.padding(top = DsSpace.sm),
         )
@@ -211,22 +200,17 @@ private fun NoteCard(title: String, body: String) {
 @Composable
 private fun CopyCard(onClick: () -> Unit) {
     val scheme = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
+    ContentCard {
         Text(
             text = "复制当前状态",
-            fontSize = DsType.title,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = MiuixTheme.textStyles.headline1.fontSize,
+            fontWeight = FontWeight.Medium,
             color = scheme.onSurface,
         )
         Text(
             text = "把模块版本、框架服务状态与全部开关值拼成一段文本放到剪贴板，反馈问题时直接粘贴。",
-            fontSize = DsType.body,
-            lineHeight = DsType.lineBody,
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+            lineHeight = 20.sp,
             color = scheme.onBackgroundVariant,
             modifier = Modifier.padding(top = DsSpace.sm),
         )

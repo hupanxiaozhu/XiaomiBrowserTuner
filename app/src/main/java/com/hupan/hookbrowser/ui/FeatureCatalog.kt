@@ -28,24 +28,25 @@ import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
 import com.hupan.hookbrowser.features.SearchEngines
 import com.hupan.hookbrowser.features.UaBuilder
+import com.hupan.hookbrowser.sync.SyncContract
 
 /** 宿主包名与模块适配的宿主版本（关于页 / 状态卡展示用） */
 internal const val HOST_PACKAGE = "com.android.browser"
-/** 当前核对基线（20.32.1011110 / versionCode 203210100）。 */
-internal const val HOST_VERSION_NAME = "20.32.1011110"
+/** 当前核对基线（20.34.1021215 / versionCode 203410200）。 */
+internal const val HOST_VERSION_NAME = "20.34.1021215"
 
 /** 适配区间文案：只看版本线（20.xx），第三段构建号不参与判断。 */
-internal const val HOST_VERSION_RANGE = "20.6（平板）/ 20.27 – 20.32"
+internal const val HOST_VERSION_RANGE = "20.6（平板）/ 20.27 – 20.34"
 
 /**
  * 适配区间上下限（次版本号）。
  *
- * <p>20.27 是全部 hook 目标首次逐个核对通过的版本，20.32 是当前基线。这中间宿主播版只换
- * 构建号、加功能，目标类名没动过（20.32.1011110 上复核 29 个类描述符，全部命中）。
+ * <p>20.27 是全部 hook 目标首次逐个核对通过的版本，20.34 是当前运行基线。
+ * 20.32.1011110 上复核 29 个类描述符全部命中；20.34.1021215 已实测同步 / 密码迁移链路。
  * 拿完整 versionName 做等值比较，会把「明明能用」的新版本判成不匹配 —— 状态卡一片红。
  */
 internal const val HOST_VERSION_MIN_LINE = 27
-internal const val HOST_VERSION_MAX_LINE = 32
+internal const val HOST_VERSION_MAX_LINE = 34
 
 /**
  * 平板版本线（2.2.0）。
@@ -353,6 +354,85 @@ internal val FUNCTION_TOGGLES = listOf(
                 "只在明确知道自己要什么时开。",
         ),
     ),
+    Toggle(
+        key = Config.SYNC_EDGE_BOOKMARKS,
+        title = "Edge 书签导入（单向）",
+        summary = "打开一次 Edge 后，把它的书签镜像到小米浏览器「Edge 书签」文件夹",
+        default = Config.defaultOf(Config.SYNC_EDGE_BOOKMARKS),
+        detail = Detail(
+            purpose = "把手机上 Microsoft Edge 的书签单向镜像到小米浏览器，不动小米原有书签、也不写回 Edge。",
+            target = "模块作用域额外覆盖 com.microsoft.emmx（Edge）：在 Edge 进程读取 " +
+                "app_chrome/*/Bookmarks（Chromium 书签 JSON），经模块 SyncProvider 交给小米浏览器；" +
+                "导入端用 content://com.miui.browser/bookmarks 写入。",
+            effect = "小米浏览器书签里多出一个「Edge 书签」文件夹，内含「收藏夹栏 / 其他收藏夹 / " +
+                "移动收藏夹」；每次同步先清空该文件夹再按 Edge 当前内容重建。",
+            caveat = "① 需先在 LSPosed 里给本模块勾选 Edge 作用域；② 打开 Edge 就会刷新快照；" +
+                "③ 切回小米浏览器时自动检查导入（onResume），不用杀进程；" +
+                "④ 书签来自 Edge 本地数据（含它已同步的云端书签），前提是 Edge 自己已登录并同步过；" +
+                "⑤ 只同步书签，不碰浏览历史。",
+        ),
+    ),
+    Toggle(
+        key = Config.SYNC_EDGE_PASSWORDS,
+        title = "Edge 密码导入",
+        summary = "⚠ 把 Edge 已保存的密码经浏览器原生迁移通道写入「密码」App",
+        default = Config.defaultOf(Config.SYNC_EDGE_PASSWORDS),
+        detail = Detail(
+            purpose = "把 Edge 已保存的站点密码搬进小米浏览器自带的密码管理，日常在小米浏览器里自动填充。",
+            target = "Edge 进程反射 PasswordUiView（刷新 + 回调 + d()/c(i) 枚举双路取 url / username / password）；" +
+                "小米浏览器进程把新密码以 HBPLAIN 标记写入 Login Data 的 logins 表，" +
+                "hook MiuiStatics#getDecryptPassword 返回明文，再触发 DataMigrationExecutorService 原生迁移；" +
+                "「密码」App 进程 hook D2.b.l 放行已完成的迁移计数。",
+            effect = "Edge 导出的非空密码经浏览器自带的加密迁移通道 " +
+                "content://com.miui.passwords.importer.provider 写入「密码」App 的 privacyData.db（password_record 表）；" +
+                "按 url+username+password 哈希去重，迁移成功后清理 Login Data 临时行。",
+            caveat = "① 默认关闭，开启前需确认；② 若 Edge 要求设备锁验证才显示密码，可能拿到空密码，" +
+                "此时不会导入也不会覆盖已有数据；③ LSPosed 作用域必须同时勾选 Edge、小米浏览器与「密码」App；" +
+                "④ 打开 Edge 自动导出、切回小米浏览器自动导入；迁移失败可在同步页点「立即同步」重试；" +
+                "⑤ 导入的是明文密码的副本，请确认设备与锁屏安全。",
+        ),
+    ),
+    Toggle(
+        key = Config.SYNC_CHROME_BOOKMARKS,
+        title = "Chrome 书签导入（单向）",
+        summary = "打开一次 Chrome 后，把它的书签镜像到小米浏览器「Chrome 书签」文件夹",
+        default = Config.defaultOf(Config.SYNC_CHROME_BOOKMARKS),
+        detail = Detail(
+            purpose = "把手机上 Chrome 的书签单向镜像到小米浏览器，不动小米原有书签、也不写回 Chrome。",
+            target = "模块作用域额外覆盖 com.android.chrome：在 Chrome 159 进程读取 " +
+                "app_chrome/Default/Bookmarks 或 AccountBookmarks（Chromium 书签 JSON），" +
+                "经模块 SyncProvider 写 chrome_bookmarks.json 交给小米浏览器；" +
+                "导入端用 content://com.miui.browser/bookmarks 写入。",
+            effect = "小米浏览器书签里多出一个「Chrome 书签」文件夹，内含「收藏夹栏 / 其他收藏夹 / " +
+                "移动收藏夹」；每次同步先清空该文件夹再按 Chrome 当前内容重建。",
+            caveat = "① 需先在 LSPosed 里给本模块勾选 Chrome 作用域；② 打开 Chrome 就会刷新快照；" +
+                "③ 切回小米浏览器时自动检查导入（onResume），不用杀进程；" +
+                "④ Chrome 159 在手机上把账号书签写在 AccountBookmarks，模块两种文件都认；" +
+                "⑤ 只同步书签，不碰浏览历史。",
+        ),
+    ),
+    Toggle(
+        key = Config.SYNC_CHROME_PASSWORDS,
+        title = "Chrome 密码导入",
+        summary = "⚠ 把 Chrome 已保存的密码（Google 密码管理）经浏览器原生迁移通道写入「密码」App",
+        default = Config.defaultOf(Config.SYNC_CHROME_PASSWORDS),
+        detail = Detail(
+            purpose = "把 Chrome 159 里已保存的站点密码搬进小米浏览器自带的密码管理，日常在小米浏览器里自动填充。",
+            target = "Chrome 159 已移除旧 PasswordUiView 类，密码统一存在 GMS「Google 密码管理」：" +
+                "模块在 Chrome 进程反射 PasswordStoreAndroidBackendDispatcherBridgeImpl 发起 " +
+                "getAllLogins，挂混淆监听 jvj#onResult 按 jobId 认领返回的 ListPasswordsResult 字节并解析 " +
+                "url / username / password；随后与 Edge 走同一条桥接文件（chrome_passwords.json）→" +
+                "小米浏览器 Login Data（HBPLAIN）→ MiuiStatics#getDecryptPassword → " +
+                "DataMigrationExecutorService 原生迁移，写入「密码」App。",
+            effect = "Chrome 导出的非空密码经浏览器自带的加密迁移通道 " +
+                "content://com.miui.passwords.importer.provider 写入「密码」App 的 privacyData.db；" +
+                "与 Edge 密码合并后按 url+username+password 哈希去重，迁移成功后清理 Login Data 临时行。",
+            caveat = "① 默认关闭，开启前需确认；② 依赖 GMS 已登录且密码已同步到本机；" +
+                "③ LSPosed 作用域必须同时勾选 Chrome、小米浏览器与「密码」App（Edge 可不必）；" +
+                "④ 打开 Chrome 自动导出、切回小米浏览器自动导入；迁移失败可在同步页点「立即同步」重试；" +
+                "⑤ 导入的是明文密码的副本，请确认设备与锁屏安全。",
+        ),
+    ),
 )
 
 /** 分区：去广告（不含「自定义拦截规则」，那两项归「规则」Tab）。 */
@@ -384,11 +464,22 @@ internal val ADVANCED_TOGGLES = FUNCTION_TOGGLES.filter {
     it.key in setOf(Config.MISC_UNLOCK_PREF, Config.MISC_DEBUG, Config.MISC_SECURITY)
 }
 
+/** 分区：同步桥接（Edge / Chrome → 小米，默认关闭）。 */
+internal val SYNC_TOGGLES = FUNCTION_TOGGLES.filter {
+    it.key in setOf(
+        Config.SYNC_EDGE_BOOKMARKS,
+        Config.SYNC_EDGE_PASSWORDS,
+        Config.SYNC_CHROME_BOOKMARKS,
+        Config.SYNC_CHROME_PASSWORDS,
+    )
+}
+
 /** 主界面的三个分区标题与内容（「功能」Tab 自上而下）。 */
 internal val FEATURE_SECTIONS = listOf(
     "去广告" to AD_TOGGLES,
     "界面精简" to UI_TOGGLES,
     "高级（有副作用）" to ADVANCED_TOGGLES,
+    "同步（Edge / Chrome → 小米）" to SYNC_TOGGLES,
 )
 
 /**
@@ -407,6 +498,16 @@ internal val RISKY_CONFIRMS: Map<String, Pair<String, String>> = mapOf(
         "确认开启「解锁隐藏设置项」？" to
             "该开关会强制宿主设置页里每一个条目都变为可见。它作用于整个设置页，若宿主某条目" +
             "因机型不受支持而本应隐藏，放出来后点击可能异常；也请记住这是默认关闭的项。"
+        ),
+    Config.SYNC_EDGE_PASSWORDS to (
+        "确认开启「Edge 密码导入」？" to
+            "该开关会把 Microsoft Edge 已保存的站点密码复制到小米浏览器自带的密码管理里；" +
+            "密码会在两处同时存在，请确认设备与锁屏安全，并只在自己的设备上使用。"
+        ),
+    Config.SYNC_CHROME_PASSWORDS to (
+        "确认开启「Chrome 密码导入」？" to
+            "该开关会把 Chrome 已保存的站点密码（Google 密码管理里的条目）复制到小米浏览器自带的密码管理里；" +
+            "密码会在两处同时存在，请确认设备与锁屏安全，并只在自己的设备上使用。"
         ),
 )
 
@@ -445,6 +546,18 @@ internal val EXTERNAL_DOWNLOADER_OPTIONS = listOf(
     OptionItem(ExternalDownloaders.TARGET_ADM, "ADM（Advanced Download Manager）"),
     OptionItem(ExternalDownloaders.TARGET_1DM, "1DM（原 IDM）"),
     OptionItem(ExternalDownloaders.TARGET_CHOOSER, "每次让我选（系统选择器）"),
+)
+
+/** 2.7.1：书签栏位置（子文件夹 / 主文件夹）。 */
+internal val SYNC_BOOKMARK_BAR_OPTIONS = listOf(
+    OptionItem(SyncContract.BOOKMARK_BAR_SUB, "子文件夹（来源文件夹下再建「收藏夹栏」）"),
+    OptionItem(SyncContract.BOOKMARK_BAR_MAIN, "主文件夹（来源文件夹直接作为书签栏）"),
+)
+
+/** 2.7.1：书签导入方式（覆盖 / 合并）。 */
+internal val SYNC_BOOKMARK_MODE_OPTIONS = listOf(
+    OptionItem(SyncContract.BOOKMARK_MODE_OVERWRITE, "覆盖（清空来源文件夹后重建）"),
+    OptionItem(SyncContract.BOOKMARK_MODE_MERGE, "合并（保留已有，按链接去重追加）"),
 )
 
 /**
@@ -490,8 +603,18 @@ private const val LEGACY_HELPERS = "Xposed" + "Helpers"
 
 internal val CHANGELOGS = listOf(
     Changelog(
-        version = "2.3.2",
+        version = "2.8.0",
         tag = "当前",
+        items = listOf(
+            "新增 Edge / Chrome → 小米浏览器书签与密码同步：书签可选位置与覆盖/合并，密码写入「密码」App",
+            "新增外部下载器（ADM / 1DM，测试版）；UA 伪装支持自定义；必应改用国际域名",
+            "适配小米浏览器 20.34 与平板 20.6（含原生搜索建议广告过滤）",
+            "界面改用 miuix 原生组件，统一浮层圆角与居中标题，宽屏内容居中",
+        ),
+    ),
+    Changelog(
+        version = "2.3.2",
+        tag = "稳定版",
         items = listOf(
             "必应改用 www.bing.com：无代理自动落回 cn.bing，有代理时用完整版，不用再改地区设置",
             "新增「接管默认搜索引擎」开关：关掉后只往切换栏注入引擎，不改你的当前引擎与高亮",
@@ -499,7 +622,7 @@ internal val CHANGELOGS = listOf(
     ),
     Changelog(
         version = "2.3.1",
-        tag = "当前",
+        tag = "稳定版",
         items = listOf(
             "UA 伪装支持「自定义」：自己输入一整串 UA，留空自动退回 Chrome 移动版",
             "修 UA 只换一半：补挂 getUserAgentString 与 getCustomUserAgent（前者才是 WebView 的主出口）",

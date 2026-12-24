@@ -10,25 +10,22 @@
  */
 package com.hupan.hookbrowser.ui.page.about
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import com.hupan.hookbrowser.ui.AboutHero
 import com.hupan.hookbrowser.ui.CHANGELOGS
 import com.hupan.hookbrowser.ui.ChangelogCard
-import com.hupan.hookbrowser.ui.DsRadius
+import com.hupan.hookbrowser.ui.ContentCard
 import com.hupan.hookbrowser.ui.DsSpace
-import com.hupan.hookbrowser.ui.DsType
 import com.hupan.hookbrowser.ui.EntryDivider
 import com.hupan.hookbrowser.ui.EntryGroup
 import com.hupan.hookbrowser.ui.NavEntryRow
@@ -51,6 +48,7 @@ internal fun AboutPage(
     onOpenProjectInfo: () -> Unit,
     onOpenChangelog: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenSync: () -> Unit,
 ) {
     val context = LocalContext.current
     val scrollBehavior = MiuixScrollBehavior()
@@ -118,6 +116,12 @@ internal fun AboutPage(
                     )
                     EntryDivider()
                     NavEntryRow(
+                        title = "书签与密码同步",
+                        summary = "Edge 书签 / 密码导入、快照状态与立即同步",
+                        onClick = onOpenSync,
+                    )
+                    EntryDivider()
+                    NavEntryRow(
                         title = "应用设置",
                         summary = "把全部开关恢复默认",
                         onClick = onOpenSettings,
@@ -141,19 +145,13 @@ internal fun AboutPage(
  */
 @Composable
 private fun IntroCard() {
-    val scheme = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
+    ContentCard {
         Text(
             text = "针对小米浏览器（com.android.browser）的 Xposed / LSPosed 模块：把写死在代码里的" +
                 "去广告逻辑改成「一个功能一个开关」，每个开关都能单独关掉。",
-            fontSize = DsType.body,
-            lineHeight = DsType.lineBody,
-            color = scheme.onBackgroundVariant,
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+            lineHeight = 20.sp,
+            color = MiuixTheme.colorScheme.onBackgroundVariant,
         )
     }
 }

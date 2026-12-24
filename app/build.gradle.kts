@@ -44,8 +44,27 @@ android {
         // 2.3.0（60）：新增「外部下载器」测试版 —— 普通文件下载可交给 ADM / 1DM
         // 2.3.1（61）：UA 伪装补挂 getUserAgentString / getCustomUserAgent + 支持自定义 UA
         // 2.3.2（62）：必应换 www.bing.com；「接管默认搜索引擎」拆成独立开关
-        versionCode = 62
-        versionName = "2.3.2"
+        // 2.4.0（63）：新增 Edge→小米同步（书签单向镜像 + 密码导入），作用域加入 Edge / Chrome
+        // 2.4.1（64）：简化流程 —— 切回小米浏览器自动检查导入 + Edge 导出完成广播，不再需要冷启动
+        // 2.5.0（65）：适配密码外置 App —— 修 Edge 密码取数、迁移进「密码」App、宿主设置页同步入口 + 模块同步页
+        // 2.5.1（66）：放弃已失效的 MiuiPasswordUIView JNI，改走 Login Data + getDecryptPassword 原生迁移
+        // 2.5.2（67）：Login Data 不存在时自建最小库，清数据后也能触发迁移
+        // 2.5.3（68）：修 PRAGMA 不能 execSQL 导致建表失败；Edge 写桥接文件加冷启动重试
+        // 2.5.4（69）：加迁移关键阶段与密码 App provider 诊断日志；Edge 桥接重试延长到 8 秒
+        // 2.5.5（70）：记录 provider 请求参数与 D2.b.l 原值，定位 getTransferData 返回 null 的校验项
+        // 2.5.6（71）：改用 hookAll(before) 挂 D2.b.l 并打印挂载数
+        // 2.5.7（72）：密码 App 1.1.45 混淆类改名 E2.b / x2.e，适配新类名
+        // 2.6.0（73）：同步页体验优化（状态自动刷新、快照统计、打开 Edge/密码 App、关于页入口）
+        // 2.6.1（74）：修密码 App 打开方式；宿主适配范围放宽到 20.34
+        // 2.7.0（75）：新增 Chrome 159 来源适配（书签读 AccountBookmarks/Bookmarks；
+        //   密码走 GMS PasswordStoreAndroidBackendDispatcherBridgeImpl 回调字节解析），
+        //   桥接文件独立 chrome_*，同步页加两个 Chrome 开关与状态
+        // 2.7.1（76）：书签导入支持「书签栏位置（子文件夹/主文件夹）」与「导入方式（覆盖/合并）」；
+        //   Chrome 密码桥接类改从 split_chrome 类加载器解析
+        // 2.8.0（77）：界面向 miuix 原生组件对齐（squircle Card / BasicComponent / SmallTitle /
+        //   RadioButton）；浮层统一 32dp 圆角与居中标题；宽屏内容居中
+        versionCode = 77
+        versionName = "2.8.0"
     }
 
     buildTypes {

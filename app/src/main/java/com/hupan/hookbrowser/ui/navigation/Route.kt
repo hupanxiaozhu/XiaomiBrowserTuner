@@ -35,4 +35,8 @@ sealed interface Route : NavKey {
     @Serializable
     data object Diagnostics : Route
 
+    /** 书签与密码同步页（2.5.0）：Edge → 小米浏览器，设置页入口带 ACTION_OPEN_SYNC 直达。 */
+    @Serializable
+    data object Sync : Route
+
 }

@@ -4,8 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.hupan.hookbrowser.ModuleService
+import com.hupan.hookbrowser.sync.SyncContract
 import com.hupan.hookbrowser.ui.UpdateState
 import com.hupan.hookbrowser.ui.navigation.AppNavigation
+import com.hupan.hookbrowser.ui.navigation.Route
 import com.hupan.hookbrowser.ui.page.ToggleState
 import com.hupan.hookbrowser.ui.theme.BrowserTheme
 
@@ -44,9 +46,11 @@ class MainActivity : ComponentActivity() {
         // 只跑在模块进程，后台线程发请求，不碰宿主；本进程只查一次（旋转重建不重复）。
         UpdateState.init(applicationContext)
         UpdateState.autoCheck(applicationContext)
+        // 2.5.0：宿主设置页的同步入口带 ACTION_OPEN_SYNC 启动本界面，直达同步页
+        val startRoute = if (intent?.action == SyncContract.ACTION_OPEN_SYNC) Route.Sync else Route.Main
         setContent {
             BrowserTheme {
-                AppNavigation()
+                AppNavigation(startRoute)
             }
         }
     }

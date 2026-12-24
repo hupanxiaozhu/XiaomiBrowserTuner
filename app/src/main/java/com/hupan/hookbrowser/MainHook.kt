@@ -2,6 +2,11 @@ package com.hupan.hookbrowser
 
 import com.hupan.hookbrowser.features.Feature
 import com.hupan.hookbrowser.features.Features
+import com.hupan.hookbrowser.sync.ChromeExporter
+import com.hupan.hookbrowser.sync.EdgeExporter
+import com.hupan.hookbrowser.sync.PasswordsAppHook
+import com.hupan.hookbrowser.sync.SyncEntry
+import com.hupan.hookbrowser.sync.XiaomiImporter
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
@@ -53,7 +58,26 @@ class MainHook : XposedModule() {
      * 触发本回调，所以这里再判一次包名是冗余但便宜的保险。
      */
     override fun onPackageLoaded(param: XposedModuleInterface.PackageLoadedParam) {
-        if (param.packageName != TARGET_PACKAGE) return
+        val pkg = param.packageName
+        // 2.5.0：「密码」App 只挂迁移放行钩子（不放行的话 migration_completed 仍为 10 会拒收）
+        if (pkg == PACKAGE_PASSWORDS) {
+            XLog.i("模块已注入 $pkg，安装迁移放行钩子")
+            PasswordsAppHook.install(param.defaultClassLoader)
+            return
+        }
+        // 2.4.0 / 2.7.0：Edge / Chrome 作用域只做「书签 + 密码导出」，不装任何宿主净化功能
+        if (pkg == PACKAGE_EDGE || pkg == PACKAGE_CHROME) {
+            Config.attach(this)
+            Config.warmUp()
+            XLog.i("模块已注入 $pkg，安装同步导出钩子")
+            if (pkg == PACKAGE_CHROME) {
+                ChromeExporter.install(param.defaultClassLoader, pkg)
+            } else {
+                EdgeExporter.install(param.defaultClassLoader, pkg)
+            }
+            return
+        }
+        if (pkg != TARGET_PACKAGE) return
 
         XLog.i("模块已注入 ${param.packageName}，开始注册功能")
         // 宿主进程里 attachFramework 可能还没跑完，这里再交一次 `this`（幂等）
@@ -62,6 +86,10 @@ class MainHook : XposedModule() {
         HostContext.install()
         // 预热开关快照：热路径（布局 / 请求回调）只读本地快照，先拉一次它们才有值可用
         Config.warmUp()
+        // 2.4.0：启动后台线程，把 Edge 导出的快照镜像进小米书签 / 密码管理
+        XiaomiImporter.install(param.defaultClassLoader)
+        // 2.5.0：设置页「通用」里加入「Edge 书签与密码同步」入口
+        SyncEntry.install(param.defaultClassLoader)
 
         // 2.0.1：拆两批安装。
         // 第一批是首屏链路（开屏 / 主页推广 / 搜索建议 / 搜索引擎 / 主页快捷方式 / 宿主去广告开关），
@@ -110,6 +138,11 @@ class MainHook : XposedModule() {
     companion object {
         /** 作用域：小米浏览器 */
         const val TARGET_PACKAGE = "com.android.browser"
+        /** 2.4.0：同步来源（只用于导出书签 / 密码） */
+        const val PACKAGE_EDGE = "com.microsoft.emmx"
+        const val PACKAGE_CHROME = "com.android.chrome"
+        /** 2.5.0：密码 App（只用于放行 WebView → 密码 App 的迁移校验） */
+        const val PACKAGE_PASSWORDS = "com.miui.passwords"
 
         private const val TAG = "HookBrowser"
     }

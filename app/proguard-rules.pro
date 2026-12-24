@@ -19,6 +19,10 @@
 # 但反射入口（serializer()）在混淆后必须仍能定位到伴生对象
 -keep class com.hupan.hookbrowser.update.** { *; }
 
+# 2.4.0 同步桥接：SyncProvider 由系统按 Manifest 创建；导出/导入两端也会在不同进程里
+# 通过类名加载（Edge 进程的导出器没有直接引用宿主侧反射目标）
+-keep class com.hupan.hookbrowser.sync.** { *; }
+
 # kotlinx-serialization 的伴生对象与注解
 -keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.**

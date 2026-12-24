@@ -195,6 +195,7 @@ internal fun MainPage() {
                         onOpenProjectInfo = { navigator.navigate(Route.ProjectInfo) },
                         onOpenChangelog = { navigator.navigate(Route.Changelog) },
                         onOpenDiagnostics = { navigator.navigate(Route.Diagnostics) },
+                        onOpenSync = { navigator.navigate(Route.Sync) },
                     )
 
                     null -> Unit

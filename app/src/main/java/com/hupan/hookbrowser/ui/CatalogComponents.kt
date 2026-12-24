@@ -4,8 +4,14 @@
  * 与 FeatureCatalog.kt 同一包（`com.hupan.hookbrowser.ui`）—— 拆文件不拆包，
  * 所有调用点的 import 保持不变。
  *
- * 内容：开关卡 / 下拉行 / 分区标题 / 入口行 / 关于页 hero / 项目信息 / 更新日志卡 /
- * 详情四段 / 目标版本状态卡 / 状态胶囊。
+ * 2.7.2 起全面改用 miuix 原生展示件：
+ *   - 卡片 = `Card`（squircle 圆角 + 原生按压反馈），不再手写 `Box + RoundedCornerShape`
+ *   - 行 = `BasicComponent`（标题 / 摘要 / 尾部动作的原生排版与 56dp 最小行高）
+ *   - 分区标题 = `SmallTitle`，分割线 = `HorizontalDivider`
+ * 这样圆角、字阶、按压反馈与系统设置页一致，不再有「手搓感」。
+ *
+ * 内容：ContentCard / EntryGroup / ToggleCard / OptionRow / 分区标题 / 入口行 /
+ * 关于页 hero / 项目信息 / 更新日志卡 / 详情四段 / 目标版本状态卡 / 状态胶囊。
  *
  * ⚠ **进程边界**：同 FeatureCatalog.kt，hook 侧禁止引用本文件。
  */
@@ -17,12 +23,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,10 +51,18 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hupan.hookbrowser.ui.theme.accentSoft
 import com.hupan.hookbrowser.ui.theme.onAccent
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -56,28 +71,79 @@ import top.yukonga.miuix.kmp.icon.extended.ExpandLess
 import top.yukonga.miuix.kmp.icon.extended.ExpandMore
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 胶囊形状一律 stadium（圆角 = 高度一半），高度取 [DsCapsule] */
 internal val CAPSULE_TAG_SHAPE = RoundedCornerShape(percent = 50)
 
+/** 行内标准内边距：卡片内容与原生列表行共用，保证文字左边缘对齐 */
+private val RowInsideMargin = PaddingValues(
+    horizontal = DsSpace.cardPadH,
+    vertical = DsSpace.cardPadV,
+)
+
 // ---------------------------------------------------------------------------
-// 展示组件
-// ---------------------------------------------------------------------------
+// 卡片与目录行
 // ---------------------------------------------------------------------------
 
 /**
- * **点开关 = 切换**，**点卡片其它地方 = 看详情**。
+ * 内容卡：一块 miuix `Card`（squircle 圆角 + `surfaceContainer` 底色）。
  *
- * <p>两条路径本来就是分开的：`Switch` 内部是 `toggleable`，会消费掉点击事件，
- * 点开关只切开关、不会冒泡到外层的 `clickable`；点卡片其它区域才走 `onShowDetail`。
- * （XML 时代用 androidx.preference 做不到这一点 —— 它整行的 `onClick` 就是
- * `onCheckedChange(!checked)`，1.9.4 起那套就是自绘的。）
+ * <p>用于说明、状态、信息表这类「整块内容」，内部不再各自画圆角背景。
+ */
+@Composable
+internal fun ContentCard(
+    modifier: Modifier = Modifier,
+    color: Color = MiuixTheme.colorScheme.surfaceContainer,
+    contentPadding: PaddingValues = RowInsideMargin,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = DsRadius.card,
+        insideMargin = contentPadding,
+        colors = CardDefaults.defaultColors(color = color),
+        content = content,
+    )
+}
+
+/**
+ * 列表组卡：一张卡片装若干行，行与行之间用 [EntryDivider]。
  *
- * <p>[emphasized] 用于总开关：主色 12% 底 + 更大的标题，与普通功能卡拉开层级。
+ * <p>`insideMargin = 0`，内边距交给每一行自己（[BasicComponent] 的 `insideMargin`），
+ * 这样分割线可以按原生列表方式从文字左边缘起画。
+ */
+@Composable
+internal fun EntryGroup(
+    color: Color = MiuixTheme.colorScheme.surfaceContainer,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = DsRadius.card,
+        insideMargin = PaddingValues(0.dp),
+        colors = CardDefaults.defaultColors(color = color),
+        content = content,
+    )
+}
+
+/** 行与行之间的细分割线：从文字起始处（卡片内边距）开始，不贯穿整行。 */
+@Composable
+internal fun EntryDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = DsSpace.cardPadH),
+        color = MiuixTheme.colorScheme.dividerLine,
+    )
+}
+
+/**
+ * 开关行卡：**点卡片其它地方 = 看详情**，**点右侧开关 = 切换**。
  *
- * <p>[flat] 用于「卡片组」：本卡后面还跟着自己的下拉行时，背景与圆角交给外层的
- * [EntryGroup] 统一画，本卡只出内容 —— 否则两张同色圆角卡零间距贴在一起，
- * 圆角处会连成一片，看着像两条内容挤在同一张卡里（1.15.2 修）。
+ * <p>用 miuix `BasicComponent` 承载行内容：标题 17sp Medium、摘要 14sp、最小行高 56dp，
+ * 与系统设置页一致；`Switch` 位于尾部动作区，点击事件由它自己消费，不会冒泡到行详情。
+ *
+ * <p>[emphasized] 用于总开关：主色 12% 底，与普通功能卡拉开层级。
+ * <p>[flat] 用于「卡片组」：本行不自己画背景，由外层 [EntryGroup] 统一画。
  */
 @Composable
 internal fun ToggleCard(
@@ -91,55 +157,46 @@ internal fun ToggleCard(
     flat: Boolean = false,
 ) {
     val scheme = MiuixTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (flat) Modifier
-                else Modifier.background(
-                    color = if (emphasized) accentSoft() else scheme.surfaceContainer,
-                    shape = RoundedCornerShape(DsRadius.card),
+    val row: @Composable () -> Unit = {
+        BasicComponent(
+            title = title,
+            titleColor = BasicComponentDefaults.titleColor(
+                color = if (enabled) scheme.onSurface else scheme.onBackgroundVariant,
+                disabledColor = scheme.onBackgroundVariant,
+            ),
+            summary = summary,
+            summaryColor = BasicComponentDefaults.summaryColor(
+                color = scheme.onBackgroundVariant,
+                disabledColor = scheme.onBackgroundVariant.copy(alpha = 0.6f),
+            ),
+            endActions = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
                 )
-            )
-            .clickable(enabled = enabled, onClick = onShowDetail)
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = if (emphasized) DsType.dialogTitle else DsType.title,
-                    fontWeight = FontWeight.SemiBold,
-                    // 停用时标题降为次要色，与 Switch 的 disabled 观感一致
-                    color = if (enabled) scheme.onSurface else scheme.onBackgroundVariant,
-                )
-                if (!summary.isNullOrEmpty()) {
-                    Text(
-                        text = summary,
-                        fontSize = DsType.body,
-                        lineHeight = DsType.lineBody,
-                        color = scheme.onBackgroundVariant,
-                        modifier = Modifier.padding(top = DsSpace.xs),
-                    )
-                }
-            }
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                enabled = enabled,
-                modifier = Modifier.padding(start = DsSpace.md),
-            )
-        }
+            },
+            insideMargin = RowInsideMargin,
+            onClick = onShowDetail,
+            enabled = enabled,
+        )
+    }
+
+    if (flat) {
+        row()
+    } else {
+        EntryGroup(color = if (emphasized) accentSoft() else scheme.surfaceContainer) { row() }
     }
 }
 
 /**
- * 下拉项卡片行（UA 模式 / 搜索引擎）：标题 + 当前值 + 箭头，整行点击弹单选浮层。
+ * 单选行：标题 + 右侧当前值 + 箭头，整行点击弹单选浮层。
+ *
+ * <p>值放在右侧而不是标题下方，与 HyperOS 设置项一致；长值（自定义 UA）单行截断，
+ * 完整内容在编辑浮层里看。
  *
  * <p>[enabled] 为假时整行置灰且不可点 —— 母开关关着时改它没有意义。
- *
- * <p>[flat] 同 [ToggleCard]：作为卡片组的第二行时不自己画背景，
- * 由外层 [EntryGroup] + [EntryDivider] 统一成「一张卡 + 中间一条细线」。
+ * <p>[flat] 同 [ToggleCard]：作为卡片组的行时不自己画背景。
  */
 @Composable
 internal fun OptionRow(
@@ -150,165 +207,132 @@ internal fun OptionRow(
     flat: Boolean = false,
 ) {
     val scheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (flat) Modifier
-                else Modifier.background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = DsType.title,
-                fontWeight = FontWeight.SemiBold,
+    val row: @Composable () -> Unit = {
+        BasicComponent(
+            title = title,
+            titleColor = BasicComponentDefaults.titleColor(
                 color = if (enabled) scheme.onSurface else scheme.onBackgroundVariant,
-            )
-            Text(
-                text = value,
-                fontSize = DsType.body,
-                lineHeight = DsType.lineBody,
-                color = scheme.onBackgroundVariant,
-                modifier = Modifier.padding(top = DsSpace.xs),
-            )
-        }
-        Icon(
-            imageVector = MiuixIcons.ChevronForward,
-            contentDescription = null,
-            tint = if (enabled) scheme.outline else scheme.onBackgroundVariant,
-            modifier = Modifier.padding(start = DsSpace.sm).size(DsSpace.iconChevron),
+                disabledColor = scheme.onBackgroundVariant.copy(alpha = 0.6f),
+            ),
+            endActions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = value,
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = scheme.onBackgroundVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = MiuixIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = if (enabled) scheme.onBackgroundVariant else scheme.outline,
+                        modifier = Modifier.padding(start = DsSpace.xs).size(16.dp),
+                    )
+                }
+            },
+            insideMargin = RowInsideMargin,
+            onClick = onClick,
+            enabled = enabled,
         )
+    }
+
+    if (flat) {
+        row()
+    } else {
+        EntryGroup { row() }
     }
 }
 
 /**
- * 大卡片布局下的分区标题：无卡片、仅一行小字。
+ * 分区标题：走 miuix `SmallTitle`（14sp Bold、`onBackgroundVariant`）。
  *
- * <p>左边缘与卡片对齐（不加水平缩进）—— 页面左右边距已由 `pageContentPadding` 统一给到，
- * 这里再缩进就会比卡片多出 8dp，看着像没对齐。
+ * <p>左缩进 12dp（叠加页面 16dp = 28dp 绝对位置），与原生分组标题对齐。
  */
 @Composable
 internal fun SectionHeader(title: String) {
-    Text(
+    SmallTitle(
         text = title,
-        fontSize = DsType.section,
-        fontWeight = FontWeight.Medium,
-        color = MiuixTheme.colorScheme.onBackgroundVariant,
-        modifier = Modifier.padding(top = DsSpace.md, bottom = DsSpace.sectionPadBottom),
-    )
-}
-
-/**
- * 入口行分组容器：一张卡片装若干 [NavEntryRow]，行与行之间用 [EntryDivider]。
- *
- * <p>存在的意义是让**一级页面只出现入口、不出现内容** —— 关于页因此不必把信息表
- * 和整份更新日志铺开，页面长度恒定。
- */
-@Composable
-internal fun EntryGroup(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MiuixTheme.colorScheme.surfaceContainer, RoundedCornerShape(DsRadius.card)),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) { content() }
-    }
-}
-
-/** 入口行之间的细分割线：左侧从文字起始处开始，不贯穿整行。 */
-@Composable
-internal fun EntryDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = DsSpace.cardPadH)
-            .height(DsSpace.dividerHeight)
-            .background(MiuixTheme.colorScheme.dividerLine),
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = 2.dp,
+        ),
     )
 }
 
 /**
  * 二级页入口行：标题（+ 可选说明）+ 右侧箭头，整行可点。
  *
- * <p>自绘而不用 miuix 的 `ArrowPreference`：那个在 miuix-preference 模块里，
- * 本工程不依赖它，不为一行入口引入整个模块。
+ * <p>不再手绘 Row：交给 `BasicComponent` 统一行高、字阶与点击反馈。
  */
 @Composable
 internal fun NavEntryRow(title: String, summary: String?, onClick: () -> Unit) {
     val scheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = DsType.title,
-                color = scheme.onSurface,
+    BasicComponent(
+        title = title,
+        titleColor = BasicComponentDefaults.titleColor(color = scheme.onSurface),
+        summary = summary,
+        summaryColor = BasicComponentDefaults.summaryColor(color = scheme.onBackgroundVariant),
+        endActions = {
+            Icon(
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = null,
+                tint = scheme.onBackgroundVariant,
+                modifier = Modifier.size(16.dp),
             )
-            if (!summary.isNullOrEmpty()) {
-                Text(
-                    text = summary,
-                    fontSize = DsType.body,
-                    lineHeight = DsType.lineBody,
-                    color = scheme.onBackgroundVariant,
-                    modifier = Modifier.padding(top = DsSpace.xs),
-                )
-            }
-        }
-        Icon(
-            imageVector = MiuixIcons.ChevronForward,
-            contentDescription = null,
-            tint = scheme.outline,
-            modifier = Modifier.padding(start = DsSpace.sm).size(DsSpace.iconChevron),
-        )
-    }
+        },
+        insideMargin = RowInsideMargin,
+        onClick = onClick,
+    )
 }
+
+// ---------------------------------------------------------------------------
+// 关于页 / 信息卡
+// ---------------------------------------------------------------------------
 
 /**
  * 关于页主卡：主色 12% 底 + 模块标记 + 名称 + 实心版本胶囊 + 定位语 + 特性标签。
  *
- * <p>标记用 52dp 主色方底内嵌 26dp 白色图标，与功能页「启用模块」那张主色 hero 卡
- * 同一层级、同一种视觉语言。
+ * <p>2.7.2：改用 squircle `Card`，标记块也换成主色小卡，与功能页总闸卡同一套视觉语言。
  */
 @Composable
 internal fun AboutHero(version: String) {
     val scheme = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = accentSoft(),
-                shape = RoundedCornerShape(DsRadius.card),
-            )
-            .padding(horizontal = DsSpace.heroPadH, vertical = DsSpace.heroPadV),
+    val titleSize = MiuixTheme.textStyles.title2.fontSize
+    ContentCard(
+        color = accentSoft(),
+        contentPadding = PaddingValues(
+            horizontal = DsSpace.heroPadH,
+            vertical = DsSpace.heroPadV,
+        ),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(DsSpace.heroIconSize)
-                    .background(scheme.primary, RoundedCornerShape(DsRadius.block)),
-                contentAlignment = Alignment.Center,
+            Card(
+                modifier = Modifier.size(DsSpace.heroIconSize),
+                cornerRadius = DsRadius.block,
+                insideMargin = PaddingValues(0.dp),
+                colors = CardDefaults.defaultColors(color = scheme.primary),
             ) {
-                Image(
-                    imageVector = MiuixIcons.Tune,
-                    // 装饰性：旁边的模块名已经表达了同样的信息
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(onAccent()),
-                    modifier = Modifier.size(DsSpace.heroIconSize / 2),
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        imageVector = MiuixIcons.Tune,
+                        // 装饰性：旁边的模块名已经表达了同样的信息
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(onAccent()),
+                        modifier = Modifier.size(DsSpace.heroIconSize / 2),
+                    )
+                }
             }
             Column(modifier = Modifier.padding(start = DsSpace.md)) {
                 Text(
                     text = "小米浏览器净化",
-                    fontSize = DsType.hero,
+                    fontSize = titleSize,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
                 )
@@ -326,14 +350,14 @@ internal fun AboutHero(version: String) {
                     ) {
                         Text(
                             text = "v" + version,
-                            fontSize = DsType.caption,
+                            fontSize = MiuixTheme.textStyles.footnote2.fontSize,
                             fontWeight = FontWeight.Medium,
                             color = onAccent(),
                         )
                     }
                     Text(
                         text = "适配小米浏览器 $HOST_VERSION_RANGE",
-                        fontSize = DsType.caption,
+                        fontSize = MiuixTheme.textStyles.footnote2.fontSize,
                         color = scheme.onBackgroundVariant,
                         modifier = Modifier.padding(start = DsSpace.sm),
                     )
@@ -343,8 +367,8 @@ internal fun AboutHero(version: String) {
         Text(
             text = "只做浏览体验的 Xposed 模块 —— 去广告、界面精简；不联网、不申请权限，" +
                 "全部逻辑在本地完成。",
-            fontSize = DsType.body,
-            lineHeight = DsType.lineBody,
+            fontSize = MiuixTheme.textStyles.body2.fontSize,
+            lineHeight = 20.sp,
             color = scheme.onBackgroundVariant,
             modifier = Modifier.padding(top = DsSpace.md),
         )
@@ -372,31 +396,23 @@ internal fun HeroChip(text: String) {
     ) {
         Text(
             text = text,
-            fontSize = DsType.caption,
+            fontSize = MiuixTheme.textStyles.footnote2.fontSize,
             fontWeight = FontWeight.Medium,
             color = scheme.primary,
         )
     }
 }
 
-/** 项目信息：一张卡装下全部条目，行与行之间用 1dp 细线分隔。 */
+/** 项目信息：一张卡装下全部条目，行与行之间用原生细分割线。 */
 @Composable
 internal fun ProjectInfoCard(version: String) {
     val scheme = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-    ) {
+    ContentCard {
         PROJECT_INFO.forEachIndexed { index, item ->
             if (index > 0) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = DsSpace.md)
-                        .height(DsSpace.dividerHeight)
-                        .background(scheme.dividerLine),
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = DsSpace.md),
+                    color = scheme.dividerLine,
                 )
             }
             InfoRow(item, version)
@@ -404,28 +420,28 @@ internal fun ProjectInfoCard(version: String) {
     }
 }
 
-/** 项目信息的一行。 */
+/** 项目信息的一行：小标签 + 值（+ 可选说明）。 */
 @Composable
 internal fun InfoRow(item: InfoItem, version: String) {
     val scheme = MiuixTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = item.label,
-            fontSize = DsType.label,
+            fontSize = MiuixTheme.textStyles.footnote1.fontSize,
             color = scheme.onBackgroundVariant,
         )
         Text(
             text = item.value.replace("{moduleVersion}", version),
-            fontSize = DsType.value,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = MiuixTheme.textStyles.body1.fontSize,
+            fontWeight = FontWeight.Medium,
             color = scheme.onSurface,
             modifier = Modifier.padding(top = DsSpace.xs),
         )
         item.detail?.let {
             Text(
                 text = it,
-                fontSize = DsType.label,
-                lineHeight = DsType.lineLabel,
+                fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                lineHeight = 18.sp,
                 color = scheme.onBackgroundVariant,
                 modifier = Modifier.padding(top = DsSpace.xs),
             )
@@ -433,15 +449,18 @@ internal fun InfoRow(item: InfoItem, version: String) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 更新日志
+// ---------------------------------------------------------------------------
+
 /**
  * 更新日志的一条。
  *
- * <p>[current] 为真时（列表第一条 = 当前安装的版本）用主色底 + 主色描边
- * 与历史条目拉开层级，标题前的主色圆点同步点亮。
+ * <p>[current] 为真时（列表第一条 = 当前安装的版本）用主色淡底 + 实心主色胶囊，
+ * 与历史条目拉开层级；标题行用 miuix `Card` 的 Sink 按压反馈（仅可折叠的历史条目）。
  *
  * <p>[collapsible] 为真时是「历史版本」：默认只显示版本号、状态胶囊与条目数，
- * 点标题行才展开正文 —— 更新日志二级页因此不会被十几条历史正文撑成几千像素长。
- * 当前版本（[current]）恒定展开且不可折叠。
+ * 点标题行才展开正文；当前版本恒定展开且不可折叠。
  */
 @Composable
 internal fun ChangelogCard(
@@ -450,24 +469,22 @@ internal fun ChangelogCard(
     collapsible: Boolean = false,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(DsRadius.card)
     val foldable = collapsible && !current
     var expanded by remember(entry, foldable) { mutableStateOf(!foldable) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                color = if (current) accentSoft() else scheme.surfaceContainer,
-                shape = shape,
-            )
-            .border(
-                width = if (current) DsSpace.dividerHeight else 0.dp,
-                color = if (current) scheme.primary.copy(alpha = 0.35f) else Color.Transparent,
-                shape = shape,
-            )
-            .clickable(enabled = foldable) { expanded = !expanded }
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = DsRadius.card,
+        insideMargin = RowInsideMargin,
+        colors = CardDefaults.defaultColors(
+            color = if (current) accentSoft() else scheme.surfaceContainer,
+        ),
+        pressFeedbackType = if (foldable) PressFeedbackType.Sink else PressFeedbackType.None,
+        onClick = if (foldable) {
+            { expanded = !expanded }
+        } else {
+            null
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -480,8 +497,8 @@ internal fun ChangelogCard(
             )
             Text(
                 text = entry.version,
-                fontSize = DsType.title,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                fontWeight = FontWeight.Medium,
                 color = scheme.onSurface,
                 modifier = Modifier.weight(1f).padding(start = DsSpace.sm),
             )
@@ -489,7 +506,7 @@ internal fun ChangelogCard(
             if (foldable && !expanded) {
                 Text(
                     text = "${entry.items.size} 项",
-                    fontSize = DsType.caption,
+                    fontSize = MiuixTheme.textStyles.footnote2.fontSize,
                     color = scheme.onBackgroundVariant,
                     modifier = Modifier.padding(end = DsSpace.sm),
                 )
@@ -500,7 +517,7 @@ internal fun ChangelogCard(
                     imageVector = if (expanded) MiuixIcons.ExpandLess else MiuixIcons.ExpandMore,
                     contentDescription = if (expanded) "收起" else "展开",
                     tint = scheme.onBackgroundVariant,
-                    modifier = Modifier.padding(start = DsSpace.xs).size(DsSpace.iconChevron),
+                    modifier = Modifier.padding(start = DsSpace.xs).size(16.dp),
                 )
             }
         }
@@ -509,15 +526,15 @@ internal fun ChangelogCard(
                 Row(modifier = Modifier.padding(top = DsSpace.sm)) {
                     Text(
                         text = "·",
-                        fontSize = DsType.body,
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
                         modifier = Modifier.padding(end = DsSpace.sm),
                     )
                     Text(
                         text = line,
-                        fontSize = DsType.body,
-                        lineHeight = DsType.lineBody,
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        lineHeight = 20.sp,
                         color = scheme.onBackgroundVariant,
                         modifier = Modifier.weight(1f),
                     )
@@ -547,15 +564,18 @@ internal fun VersionTag(tag: String, current: Boolean) {
     ) {
         Text(
             text = tag,
-            fontSize = DsType.caption,
+            fontSize = MiuixTheme.textStyles.footnote2.fontSize,
             color = if (current) onAccent() else scheme.primary,
         )
     }
 }
 
+// ---------------------------------------------------------------------------
+// 详情正文
+// ---------------------------------------------------------------------------
+
 /**
- * 详情四段。内容偏长，这里自己限高并允许纵向滚动 —— 详情浮层不滚动的话
- * 长文本会把卡片顶出屏幕。
+ * 详情四段。内容偏长，这里自己限高并允许纵向滚动。
  *
  * @param modifier 由浮层传入（通常是 `Modifier.weight(1f, fill = false)`）：
  *        让本段的限高跟着卡片剩余空间走，而不是固定 320dp。
@@ -567,7 +587,6 @@ internal fun DetailBody(detail: Detail, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             // 详情正文最高 320dp（约一屏），超出内部滚动；这不是间距令牌，是内容约束。
-            // 浮层给的 weight 限制更紧时以那份为准（heightIn 取两者中的小值）。
             .heightIn(max = 320.dp)
             .verticalScroll(rememberScrollState()),
     ) {
@@ -585,14 +604,14 @@ internal fun DetailBody(detail: Detail, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     text = "注意事项",
-                    fontSize = DsType.caption,
+                    fontSize = MiuixTheme.textStyles.footnote2.fontSize,
                     fontWeight = FontWeight.Medium,
                     color = scheme.primary,
                 )
                 Text(
                     text = detail.caveat,
-                    fontSize = DsType.body,
-                    lineHeight = DsType.lineBody,
+                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                    lineHeight = 19.sp,
                     color = scheme.onSurfaceSecondary,
                     modifier = Modifier.padding(top = DsSpace.xs),
                 )
@@ -607,28 +626,34 @@ internal fun DetailSection(label: String, body: String, mono: Boolean = false) {
     val scheme = MiuixTheme.colorScheme
     Text(
         text = label,
-        fontSize = DsType.caption,
+        fontSize = MiuixTheme.textStyles.footnote1.fontSize,
         fontWeight = FontWeight.Medium,
         color = scheme.onBackgroundVariant,
         modifier = Modifier.padding(top = DsSpace.lg),
     )
     Text(
         text = body,
-        fontSize = if (mono) DsType.label else DsType.body,
-        lineHeight = if (mono) DsType.lineMono else DsType.lineBody,
+        fontSize = if (mono) {
+            MiuixTheme.textStyles.footnote1.fontSize
+        } else {
+            MiuixTheme.textStyles.body2.fontSize
+        },
+        lineHeight = if (mono) 19.sp else 20.sp,
         fontFamily = if (mono) FontFamily.Monospace else null,
         color = if (mono) scheme.onBackgroundVariant else scheme.onBackground,
         modifier = Modifier.padding(top = DsSpace.xs),
     )
 }
 
+// ---------------------------------------------------------------------------
+// 状态卡 / 胶囊
+// ---------------------------------------------------------------------------
+
 /**
  * 目标应用状态 —— 功能页的第一屏信息（跑起来对不对，先看这张卡）。
  *
  * <p>宿主发版频繁，而所有目标都依赖 R8 混淆名，一旦版本对不上就会「静默失效」。
- * 把版本一致性直接摆在页面顶部，用户进「功能」页第一眼就能判断是不是版本原因；
- * 这里刻意做**紧凑横排**（版本 + 状态胶囊），而不是一张带长文案的说明卡 ——
- * 状态区是「一眼确认」的，不是「需要阅读」的，说明留给详情与项目信息页。
+ * 把版本一致性直接摆在页面顶部，用户进「功能」页第一眼就能判断是不是版本原因。
  */
 @Composable
 internal fun TargetStatusCard() {
@@ -640,37 +665,33 @@ internal fun TargetStatusCard() {
     val unknown = targetVersion == null
     val scheme = MiuixTheme.colorScheme
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(scheme.surfaceContainer, RoundedCornerShape(DsRadius.card))
-            .padding(horizontal = DsSpace.cardPadH, vertical = DsSpace.cardPadV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "小米浏览器 ${targetVersion ?: "未检测到"}",
-                fontSize = DsType.title,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-            )
-            Text(
-                text = when {
-                    matched -> "与模块适配版本一致"
-                    unknown -> "可能未安装，也可能是系统限制了模块查看其它应用（不影响功能生效）"
-                    else -> "模块适配 $HOST_VERSION_RANGE，该版本下部分功能可能不生效"
-                },
-                fontSize = DsType.body,
-                lineHeight = DsType.lineBody,
-                color = scheme.onBackgroundVariant,
-                modifier = Modifier.padding(top = DsSpace.xs),
+    ContentCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "小米浏览器 ${targetVersion ?: "未检测到"}",
+                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = when {
+                        matched -> "与模块适配版本一致"
+                        unknown -> "可能未安装，也可能是系统限制了模块查看其它应用（不影响功能生效）"
+                        else -> "模块适配 $HOST_VERSION_RANGE，该版本下部分功能可能不生效"
+                    },
+                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
+                    lineHeight = 19.sp,
+                    color = scheme.onBackgroundVariant,
+                    modifier = Modifier.padding(top = DsSpace.xs),
+                )
+            }
+            StatusPill(
+                on = matched,
+                onText = "版本匹配",
+                offText = if (unknown) "未检测到" else "版本不符",
             )
         }
-        StatusPill(
-            on = matched,
-            onText = "版本匹配",
-            offText = if (unknown) "未检测到" else "版本不符",
-        )
     }
 }
 
@@ -686,7 +707,6 @@ internal fun TargetStatusCard() {
  *
  * <p>用 `animateFloatAsState` + `lerp` 而不是 `animateColorAsState`：后者要额外引
  * compose-animation 依赖，而这里只是两个颜色之间的线性插值，没必要。
- * 另外 `animateFloatAsState` 首次组合直接落到目标值，正好满足「刚打开弹窗不闪」。
  */
 @Composable
 internal fun StatusPill(on: Boolean, onText: String = "已开启", offText: String = "已关闭") {
@@ -707,6 +727,10 @@ internal fun StatusPill(on: Boolean, onText: String = "已开启", offText: Stri
             .padding(horizontal = DsCapsule.tagPadH),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = if (on) onText else offText, fontSize = DsType.caption, color = fg)
+        Text(
+            text = if (on) onText else offText,
+            fontSize = MiuixTheme.textStyles.footnote2.fontSize,
+            color = fg,
+        )
     }
 }

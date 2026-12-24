@@ -4,6 +4,9 @@
 
     <!-- 只用于「从 URL 导入拦截规则」，模块自身不联网做别的事 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 「密码」App 的 PasswordProxyActivity/PasswordMainActivity 要求此 normal 权限，
+         用于从同步页跳转查看已导入密码（浏览器也是用 OPEN_PROXY_CHECK 打开它） -->
+    <uses-permission android:name="com.miui.passwords.permission.OPEN_SETTINGS" />
 
     <!--
         包可见性声明（Android 11+ 必需）。
@@ -19,6 +22,8 @@
     -->
     <queries>
         <package android:name="com.android.browser" />
+        <package android:name="com.microsoft.emmx" />
+        <package android:name="com.miui.passwords" />
     </queries>
 
     <application
@@ -57,6 +62,20 @@
         <provider
             android:name="io.github.libxposed.service.XposedProvider"
             android:authorities="${applicationId}.XposedService"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!--
+            2.4.0：书签 / 密码同步桥接（模块进程）。
+
+            固定只暴露 `edge_bookmarks.json` 与 `edge_passwords.json` 两份文件：
+            - Edge / Chrome（作用域内、运行模块 hook 代码）写；
+            - 小米浏览器（作用域内、运行模块 hook 代码）读。
+            SyncProvider 内部按调用方包名白名单校验，见 sync/SyncContract.kt。
+        -->
+        <provider
+            android:name="com.hupan.hookbrowser.sync.SyncProvider"
+            android:authorities="${applicationId}.sync"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
 

@@ -99,12 +99,13 @@ cfg_map = dict(re.findall(r'const val (\w+) = "([^"]+)"', cfg))
 
 # 开关 key = 全大写常量，排除包名 / SP 文件名这类非开关常量。
 # 下面三类不在布尔目录里，各自有单独的载体：
-#   UA_MODE / SEARCH_ENGINE_TARGET / UI_QUICKLINK_ROWS_VALUE —— 字符串开关，
-#   由 ui/FeatureCatalog.kt 的选项表驱动（母开关进布尔目录，值本身不进）；
+#   UA_MODE / SEARCH_ENGINE_TARGET / UI_QUICKLINK_ROWS_VALUE / SYNC_BOOKMARK_MODE /
+#   SYNC_BOOKMARK_BAR_MODE —— 字符串开关，由 ui/FeatureCatalog.kt 的选项表驱动
+#   （母开关进布尔目录，值本身不进）；
 #   MASTER —— 总闸，界面上是 hero 卡（详情为 MASTER_DETAIL），不进 FUNCTION_TOGGLES。
 NON_SWITCH = ('MODULE_PKG', 'PREFS_NAME')
 EXTRA_KEYS = ('UA_MODE', 'UA_CUSTOM', 'SEARCH_ENGINE_TARGET', 'UI_QUICKLINK_ROWS_VALUE',
-              'EXT_DL_TARGET', 'MASTER')
+              'EXT_DL_TARGET', 'SYNC_BOOKMARK_MODE', 'SYNC_BOOKMARK_BAR_MODE', 'MASTER')
 switch_keys = {v for k, v in cfg_map.items()
                if k.isupper() and k not in NON_SWITCH
                and k not in EXTRA_KEYS and not k.endswith('_DEFAULT')}
@@ -225,8 +226,11 @@ if not os.path.exists(scope_p):
     problems.append('缺少 META-INF/xposed/scope.list（作用域）')
 else:
     scope = open(scope_p, encoding='utf-8').read().strip()
-    if scope != 'com.android.browser':
-        problems.append('scope.list 内容 %r 与目标宿主 com.android.browser 不一致' % scope)
+    # 2.4.0：除宿主 com.android.browser 外，书签 / 密码导出还要作用到 Edge 与 Chrome
+    want_scope = {'com.android.browser', 'com.microsoft.emmx', 'com.android.chrome', 'com.miui.passwords'}
+    got_scope = {s for s in scope.split() if s}
+    if got_scope != want_scope:
+        problems.append('scope.list 内容 %r 与预期作用域 %r 不一致' % (sorted(got_scope), sorted(want_scope)))
 
 if 'XposedModule' not in mkt:
     problems.append('MainHook 未继承 XposedModule（API 102 入口）')

@@ -20,6 +20,7 @@ import com.hupan.hookbrowser.download.ExternalDownloaders
 import com.hupan.hookbrowser.features.QuickLinkRows
 import com.hupan.hookbrowser.features.SearchEngines
 import com.hupan.hookbrowser.features.UaBuilder
+import com.hupan.hookbrowser.sync.SyncContract
 import com.hupan.hookbrowser.ui.FUNCTION_TOGGLES
 import com.hupan.hookbrowser.ui.SettingsPrefs
 
@@ -92,5 +93,9 @@ internal object ToggleState {
             store.getString(Config.UI_QUICKLINK_ROWS_VALUE, QuickLinkRows.DEFAULT)
         strings[Config.EXT_DL_TARGET] =
             store.getString(Config.EXT_DL_TARGET, ExternalDownloaders.DEFAULT_TARGET)
+        strings[Config.SYNC_BOOKMARK_BAR_MODE] =
+            store.getString(Config.SYNC_BOOKMARK_BAR_MODE, SyncContract.BOOKMARK_BAR_SUB)
+        strings[Config.SYNC_BOOKMARK_MODE] =
+            store.getString(Config.SYNC_BOOKMARK_MODE, SyncContract.BOOKMARK_MODE_OVERWRITE)
     }
 }

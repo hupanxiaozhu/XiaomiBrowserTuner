@@ -43,21 +43,31 @@ internal val PageHorizontalPadding: Dp = DsSpace.pagePadH
  * @param outerPadding 主界面 Scaffold 给的内边距（含底栏高度）；
  *        二级页不在 MainPage 之下，用默认的 0
  * @param extraTop 额外顶部留白（例如分区标题前想多留一点）
- * @param horizontal 左右边距，默认 [PageHorizontalPadding]
+ * @param horizontal 左右边距；不传时按屏幕宽度自适应 —— 手机用 [PageHorizontalPadding]，
+ *        宽屏（≥600dp）收窄到 [DsSpace.contentMaxWidth] 居中，避免平板上一张卡横贯整屏
  */
 @Composable
 internal fun pageContentPadding(
     innerPadding: PaddingValues,
     outerPadding: PaddingValues = PaddingValues(0.dp),
     extraTop: Dp = 0.dp,
-    horizontal: Dp = PageHorizontalPadding,
+    horizontal: Dp? = null,
 ): PaddingValues {
     val top = innerPadding.calculateTopPadding() + extraTop
     val bottom = innerPadding.calculateBottomPadding() +
         outerPadding.calculateBottomPadding() +
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return remember(top, bottom, horizontal) {
-        PaddingValues(top = top, bottom = bottom, start = horizontal, end = horizontal)
+    val configuration = LocalConfiguration.current
+    val side = horizontal ?: run {
+        val width = configuration.screenWidthDp.dp
+        if (configuration.screenWidthDp >= WIDE_SCREEN_MIN_WIDTH_DP) {
+            maxOf(PageHorizontalPadding, (width - DsSpace.contentMaxWidth) / 2)
+        } else {
+            PageHorizontalPadding
+        }
+    }
+    return remember(top, bottom, side) {
+        PaddingValues(top = top, bottom = bottom, start = side, end = side)
     }
 }
 
